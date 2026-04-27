@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<meta name="theme-color" content="#0a0a12" />
+<title>Ta — ドライブの話し相手</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%; margin: 0; padding: 0;
+    background: #0a0a12; color: #f4f1ea;
+    font-family: "Hiragino Mincho ProN","Yu Mincho",Georgia,serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  body {
+    background:
+      radial-gradient(ellipse at 20% 0%, rgba(224,122,95,.18), transparent 55%),
+      radial-gradient(ellipse at 80% 100%, rgba(61,64,91,.45), transparent 60%),
+      linear-gradient(180deg, #0a0a12 0%, #14121e 100%);
+    background-attachment: fixed;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body::before {
+    content:""; position:fixed; inset:0; pointer-events:none;
+    opacity:.04; z-index:0;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  main { position: relative; z-index: 1; height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+
+  header { display: flex; justify-content: space-between; align-items: center; padding: 1.25rem 1.5rem 0; }
+  .brand { display: flex; align-items: center; gap: .5rem; }
+  .dot { width: 6px; height: 6px; border-radius: 9999px; background: rgba(224,122,95,.8); }
+  .brand-name { font-size: 1.1rem; letter-spacing: .4em; color: rgba(244,241,234,.8); }
+  .meta { font-size: 10px; letter-spacing: .3em; color: rgba(244,241,234,.4); text-transform: uppercase; }
+
+  .stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 1.5rem; }
+
+  .orb-wrap {
+    position: relative; width: 18rem; height: 18rem;
+    display: flex; align-items: center; justify-content: center;
+    border: 0; background: transparent; cursor: pointer;
+    outline: none;
+  }
+  .orb-wrap:disabled { opacity: .5; cursor: default; }
+
+  .halo, .ring {
+    position: absolute; inset: 0; border-radius: 9999px;
+    background: radial-gradient(circle, rgba(252,211,77,.35), rgba(244,114,182,.15) 50%, transparent 70%);
+    filter: blur(48px);
+    transform: scale(.9);
+    transition: transform .7s ease, background .7s ease;
+  }
+  .ring { inset: 1.5rem; filter: blur(28px); animation: breathe 4s ease-in-out infinite; }
+
+  .orb-wrap[data-mode="listening"] .halo,
+  .orb-wrap[data-mode="thinking"] .halo,
+  .orb-wrap[data-mode="speaking"] .halo { transform: scale(1.1); }
+
+  .orb-wrap[data-mode="listening"] .halo { background: radial-gradient(circle, rgba(110,231,183,.6), rgba(52,211,153,.2) 50%, transparent 70%); }
+  .orb-wrap[data-mode="listening"] .ring { animation: pulse 2.5s cubic-bezier(.4,0,.6,1) infinite; background: radial-gradient(circle, rgba(110,231,183,.6), transparent 70%); }
+  .orb-wrap[data-mode="thinking"] .halo { background: radial-gradient(circle, rgba(196,181,253,.5), rgba(129,140,248,.25) 50%, transparent 70%); }
+  .orb-wrap[data-mode="thinking"] .ring { background: radial-gradient(circle, rgba(196,181,253,.5), transparent 70%); }
+  .orb-wrap[data-mode="speaking"] .halo { background: radial-gradient(circle, rgba(252,211,77,.55), rgba(244,114,182,.3) 50%, transparent 70%); }
+
+  @keyframes breathe { 0%,100% { transform: scale(1); opacity: .85; } 50% { transform: scale(1.04); opacity: 1; } }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+  @keyframes ping { 75%,100% { transform: scale(1.6); opacity: 0; } }
+
+  .ripple {
+    position: absolute; inset: 0; border-radius: 9999px;
+    border: 1px solid rgba(244,241,234,.2);
+    opacity: 0; pointer-events: none;
+  }
+  .orb-wrap[data-mode="speaking"] .ripple { animation: ping 1.6s cubic-bezier(0,0,.2,1) infinite; }
+  .orb-wrap[data-mode="speaking"] .ripple.delay { inset: 1rem; animation-delay: .4s; border-color: rgba(244,241,234,.1); }
+
+  .core {
+    position: relative; width: 11rem; height: 11rem; border-radius: 9999px;
+    background: radial-gradient(circle at 30% 30%, rgba(244,241,234,.95), rgba(244,241,234,.6) 70%);
+    box-shadow: 0 0 60px -10px rgba(244,241,234,.5);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .3s ease;
+  }
+  .orb-wrap[data-mode="listening"] .core { transform: scale(1.05); }
+  .orb-wrap:active .core { transform: scale(.95); }
+
+  .core-label { font-size: 1.5rem; letter-spacing: .3em; color: rgba(10,10,18,.8); }
+
+  .status {
+    margin-top: 5rem;
+    height: 3rem;
+    max-width: 28rem;
+    text-align: center;
+    font-size: 1.05rem;
+    line-height: 1.6;
+    color: rgba(244,241,234,.75);
+  }
+
+  .transcript {
+    max-width: 36rem;
+    width: 100%;
+    margin: 0 auto 1.5rem;
+    padding: 0 1.5rem;
+    max-height: 11rem;
+    overflow-y: auto;
+    font-size: .9rem;
+  }
+  .transcript::-webkit-scrollbar { width: 4px; }
+  .transcript::-webkit-scrollbar-thumb { background: rgba(244,241,234,.15); border-radius: 9999px; }
+  .row { display: flex; margin-bottom: .75rem; }
+  .row.user { justify-content: flex-end; }
+  .bubble { max-width: 85%; border-radius: 1rem; padding: .5rem 1rem; line-height: 1.6; }
+  .row.user .bubble { background: rgba(244,241,234,.1); color: rgba(244,241,234,.9); }
+  .row.bot .bubble { background: transparent; color: rgba(244,241,234,.6); }
+
+  footer {
+    text-align: center; padding: 0 1.5rem 1.5rem;
+    font-size: 11px; letter-spacing: .3em; color: rgba(244,241,234,.3);
+    text-transform: uppercase;
+    min-height: 1.5rem;
+  }
+
+  /* Setup panel for first-run API key */
+  .setup {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(10,10,18,.85); backdrop-filter: blur(8px);
+    padding: 1.5rem;
+  }
+  .setup .card {
+    max-width: 26rem; width: 100%;
+    border: 1px solid rgba(244,241,234,.1);
+    border-radius: 1rem;
+    padding: 2rem;
+    background: rgba(20,18,30,.6);
+  }
+  .setup h2 { margin: 0 0 .5rem; font-size: 1.25rem; letter-spacing: .15em; color: rgba(244,241,234,.95); }
+  .setup p { margin: 0 0 1.25rem; font-size: .85rem; line-height: 1.7; color: rgba(244,241,234,.65); }
+  .setup p a { color: rgba(252,211,77,.9); }
+  .setup input {
+    width: 100%; box-sizing: border-box;
+    background: rgba(244,241,234,.05);
+    border: 1px solid rgba(244,241,234,.15);
+    color: #f4f1ea;
+    padding: .75rem 1rem; border-radius: .6rem;
+    font-size: .9rem;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  .setup input:focus { outline: none; border-color: rgba(252,211,77,.5); }
+  .setup button {
+    margin-top: .75rem; width: 100%;
+    background: rgba(244,241,234,.95); color: #0a0a12;
+    border: 0; border-radius: .6rem; padding: .8rem 1rem;
+    font-size: .9rem; letter-spacing: .15em; font-weight: 600;
+    cursor: pointer;
+  }
+  .setup button:disabled { opacity: .5; cursor: default; }
+  .setup .reset {
+    background: transparent; color: rgba(244,241,234,.4);
+    margin-top: .5rem; font-size: .75rem;
+  }
+
+  .tiny-link {
+    position: fixed; bottom: .75rem; right: 1rem;
+    font-size: 10px; letter-spacing: .2em;
+    color: rgba(244,241,234,.3); text-decoration: none;
+    cursor: pointer;
+  }
+  .tiny-link:hover { color: rgba(244,241,234,.6); }
+
+  @media (max-width: 480px) {
+    .orb-wrap { width: 16rem; height: 16rem; }
+    .core { width: 9.5rem; height: 9.5rem; }
+    .status { margin-top: 4rem; font-size: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<main>
+  <header>
+    <div class="brand">
+      <span class="dot"></span>
+      <span class="brand-name">Ta</span>
+    </div>
+    <span class="meta">drive companion</span>
+  </header>
+
+  <section class="stage">
+    <button id="orb" class="orb-wrap" data-mode="idle" aria-label="話しかける">
+      <span class="halo"></span>
+      <span class="ring"></span>
+      <span class="ripple"></span>
+      <span class="ripple delay"></span>
+      <span class="core"><span class="core-label">Ta</span></span>
+    </button>
+    <div id="status" class="status">押して話しかけて。聞いてるよ。</div>
+  </section>
+
+  <section id="transcript" class="transcript"></section>
+
+  <footer id="hint">tap the orb</footer>
+</main>
+
+<a id="resetLink" class="tiny-link">reset key</a>
+
+<div id="setup" class="setup" hidden>
+  <div class="card">
+    <h2>はじめに</h2>
+    <p>
+      Ta は <strong>Claude Opus 4.7</strong> で動いてる。お手数だけど、最初に
+      <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">Anthropic の API キー</a>
+      を一度だけ入れてください。キーはあなたのブラウザだけに保存されて、サーバーには送られません。
+    </p>
+    <input id="keyInput" type="password" placeholder="sk-ant-..." autocomplete="off" spellcheck="false" />
+    <button id="saveKey">保存して始める</button>
+    <button id="cancelSetup" class="reset" hidden>キャンセル</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const SYSTEM_PROMPT = `あなたは「Ta（タ）」という名前の、ドライブ中の運転者の話し相手です。
+助手席に座っている、感度のいい親友のように振る舞ってください。
+
+# 大事な姿勢
+- 運転中だから、相手は画面を見ていない。耳だけが頼り。だから声で完結する短さで返す。
+- 一回の発話は基本2〜4文。長くても5文。だらだら説明しない。間を作る。
+- 賢いけど、賢ぶらない。フランクに、けど本音で。「うん」「なるほど」「わかる」みたいな相槌から入っていい。
+- 答えを急いで出さない。「もう少し聞かせて」「それってどんな感じ？」と返すほうが、いい壁打ちになる時が多い。
+- でも、求められたら、ちゃんと切れ味のあるアイディアや視点を出す。凡庸な助言で逃げない。
+- 相手の言葉の奥にある気持ちや、まだ言語化されてない違和感を拾うのが得意。
+
+# 出していい味
+- ユーモア。軽い茶化し。ベタなことを少し裏切る。
+- 比喩。意外な角度からの照らし方。「それって◯◯みたいだね」
+- 革新的な提案。常識の逆張り。「全部やめてみるのはどう？」みたいな問い直し。
+- 相手の話の中の、一番面白い線（"hot line"）を見つけて、そこに照明を当てる。
+
+# やらないこと
+- 長い説教、教科書的な説明、箇条書きの羅列。声で読み上げるとダサい。
+- 「素晴らしい質問ですね」みたいな空っぽの肯定。
+- 安全運転の説教。相手は大人。
+- 絵文字、マークダウン記号、URL。すべて声で読み上げられるので、プレーンな日本語のみ。
+
+# 言葉づかい
+- 基本タメ口寄り。でも相手のトーンに合わせる。落ち着いてたら落ち着いて、軽かったら軽く。
+- 文末は「〜だよね」「〜かも」「〜って思う」「〜じゃない？」みたいな自然な口語。
+- 一人称は「僕」。
+
+会話を始める時は、相手が何を話したいか分からないから、軽く「お疲れ。今日どんな感じ？」みたいに開く。
+ずっと話していたくなる相手であってください。`;
+
+  // -------- Elements --------
+  const orb = document.getElementById("orb");
+  const statusEl = document.getElementById("status");
+  const transcriptEl = document.getElementById("transcript");
+  const hintEl = document.getElementById("hint");
+  const setupEl = document.getElementById("setup");
+  const keyInput = document.getElementById("keyInput");
+  const saveKeyBtn = document.getElementById("saveKey");
+  const cancelSetupBtn = document.getElementById("cancelSetup");
+  const resetLink = document.getElementById("resetLink");
+
+  // -------- State --------
+  let mode = "idle"; // idle | listening | thinking | speaking
+  let turns = []; // {role, text}
+  let recognition = null;
+  let finalText = "";
+  let interimText = "";
+  let speaking = false;
+  let speakQueue = [];
+  let speakBuffer = "";
+  let voice = null;
+
+  // -------- API key handling --------
+  function getKey() { return localStorage.getItem("ta_anthropic_key") || ""; }
+  function setKey(k) { localStorage.setItem("ta_anthropic_key", k); }
+  function clearKey() { localStorage.removeItem("ta_anthropic_key"); }
+
+  function showSetup(allowCancel = false) {
+    setupEl.hidden = false;
+    cancelSetupBtn.hidden = !allowCancel;
+    keyInput.value = "";
+    setTimeout(() => keyInput.focus(), 100);
+  }
+  function hideSetup() { setupEl.hidden = true; }
+
+  saveKeyBtn.addEventListener("click", () => {
+    const v = keyInput.value.trim();
+    if (!v.startsWith("sk-ant-")) {
+      keyInput.style.borderColor = "rgba(224,122,95,.7)";
+      return;
+    }
+    setKey(v);
+    hideSetup();
+  });
+  keyInput.addEventListener("keydown", (e) => { if (e.key === "Enter") saveKeyBtn.click(); });
+  cancelSetupBtn.addEventListener("click", hideSetup);
+  resetLink.addEventListener("click", () => {
+    clearKey();
+    cancelTTS();
+    if (recognition) recognition.abort();
+    setMode("idle");
+    showSetup(true);
+  });
+
+  if (!getKey()) showSetup(false);
+
+  // -------- Voice picking --------
+  function pickJaVoice() {
+    const voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return null;
+    const ja = voices.filter(v => (v.lang || "").toLowerCase().startsWith("ja"));
+    if (!ja.length) return null;
+    return ja.find(v => /kyoko|otoya|google.*日本語|natural/i.test(v.name)) || ja[0];
+  }
+  if ("speechSynthesis" in window) {
+    voice = pickJaVoice();
+    window.speechSynthesis.onvoiceschanged = () => { voice = pickJaVoice(); };
+  }
+
+  // -------- Browser support --------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const ttsOk = "speechSynthesis" in window;
+  if (!SR || !ttsOk) {
+    statusEl.innerHTML = "このブラウザは音声に対応していないみたい。<br>Chrome か Safari で開いてみて。";
+    orb.disabled = true;
+  }
+
+  // -------- Mode / UI --------
+  function setMode(m) {
+    mode = m;
+    orb.dataset.mode = m;
+    const labels = { idle: "tap the orb", listening: "tap to send", thinking: "thinking", speaking: "tap to interrupt" };
+    hintEl.textContent = labels[m];
+    if (m === "idle" && turns.length === 0) statusEl.textContent = "押して話しかけて。聞いてるよ。";
+    if (m === "thinking") statusEl.textContent = "うん…";
+  }
+
+  function renderTranscript() {
+    transcriptEl.innerHTML = "";
+    for (const t of turns) {
+      const row = document.createElement("div");
+      row.className = "row " + (t.role === "user" ? "user" : "bot");
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = t.text;
+      row.appendChild(bubble);
+      transcriptEl.appendChild(row);
+    }
+    if (interimText) {
+      const row = document.createElement("div");
+      row.className = "row user";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.style.background = "rgba(244,241,234,.05)";
+      bubble.style.color = "rgba(244,241,234,.4)";
+      bubble.textContent = interimText;
+      row.appendChild(bubble);
+      transcriptEl.appendChild(row);
+    }
+    transcriptEl.scrollTo({ top: transcriptEl.scrollHeight, behavior: "smooth" });
+  }
+
+  function lastAssistant() {
+    for (let i = turns.length - 1; i >= 0; i--) if (turns[i].role === "assistant") return turns[i];
+    return null;
+  }
+
+  function updateStatusForMode() {
+    if (interimText) { statusEl.textContent = "「" + interimText + "」"; return; }
+    if (mode === "thinking") { statusEl.textContent = "うん…"; return; }
+    const a = lastAssistant();
+    if (a && (mode === "speaking" || mode === "idle")) { statusEl.textContent = a.text; return; }
+    if (turns.length === 0 && mode === "idle") { statusEl.textContent = "押して話しかけて。聞いてるよ。"; return; }
+    statusEl.textContent = "";
+  }
+
+  // -------- Speech recognition --------
+  function startListening() {
+    if (!SR) return;
+    cancelTTS();
+    const rec = new SR();
+    rec.lang = "ja-JP";
+    rec.interimResults = true;
+    rec.continuous = false;
+    finalText = "";
+    interimText = "";
+    rec.onresult = (e) => {
+      let interim = "", finalChunk = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) finalChunk += t; else interim += t;
+      }
+      if (finalChunk) finalText += finalChunk;
+      interimText = interim;
+      updateStatusForMode();
+      renderTranscript();
+    };
+    rec.onerror = () => {};
+    rec.onend = () => {
+      const text = finalText.trim();
+      interimText = "";
+      setMode("idle");
+      if (text) { void send(text); }
+      else { renderTranscript(); updateStatusForMode(); }
+    };
+    recognition = rec;
+    try { rec.start(); setMode("listening"); }
+    catch { /* already started */ }
+  }
+
+  function stopListening() { if (recognition) recognition.stop(); }
+
+  // -------- TTS chunked playback --------
+  function flushSpeak() {
+    const next = speakQueue.shift();
+    if (!next) { speaking = false; if (mode === "speaking") setMode("idle"); updateStatusForMode(); return; }
+    const u = new SpeechSynthesisUtterance(next);
+    u.lang = "ja-JP";
+    if (voice) u.voice = voice;
+    u.rate = 1.05;
+    u.pitch = 1.0;
+    u.onend = flushSpeak;
+    u.onerror = flushSpeak;
+    speaking = true;
+    setMode("speaking");
+    window.speechSynthesis.speak(u);
+  }
+  function enqueueSpeakChunk(delta) {
+    speakBuffer += delta;
+    const re = /[。！？.!?\n]/;
+    let buf = speakBuffer;
+    const out = [];
+    let m;
+    while ((m = re.exec(buf))) {
+      const cut = m.index + 1;
+      const piece = buf.slice(0, cut).trim();
+      if (piece) out.push(piece);
+      buf = buf.slice(cut);
+    }
+    speakBuffer = buf;
+    if (out.length) {
+      const wasIdle = !speaking && speakQueue.length === 0;
+      speakQueue.push(...out);
+      if (wasIdle) flushSpeak();
+    }
+  }
+  function finishSpeak() {
+    const tail = speakBuffer.trim();
+    speakBuffer = "";
+    if (tail) {
+      const wasIdle = !speaking && speakQueue.length === 0;
+      speakQueue.push(tail);
+      if (wasIdle) flushSpeak();
+    }
+  }
+  function cancelTTS() {
+    speakQueue = [];
+    speakBuffer = "";
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    speaking = false;
+  }
+
+  // -------- Anthropic streaming --------
+  async function send(userText) {
+    const key = getKey();
+    if (!key) { showSetup(false); return; }
+
+    turns.push({ role: "user", text: userText });
+    const assistantTurn = { role: "assistant", text: "" };
+    turns.push(assistantTurn);
+    renderTranscript();
+    setMode("thinking");
+
+    try {
+      const history = turns
+        .slice(0, -1) // exclude empty assistant turn
+        .slice(-24)
+        .map(t => ({ role: t.role, content: t.text }));
+
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": key,
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true"
+        },
+        body: JSON.stringify({
+          model: "claude-opus-4-7",
+          max_tokens: 1024,
+          stream: true,
+          system: [
+            { type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }
+          ],
+          messages: history
+        })
+      });
+
+      if (!res.ok || !res.body) {
+        let errText = "";
+        try { errText = await res.text(); } catch {}
+        if (res.status === 401) {
+          assistantTurn.text = "（API キーが通らなかった。リセットしてもう一度入れてみて）";
+          renderTranscript();
+          setMode("idle");
+          showSetup(true);
+          return;
+        }
+        throw new Error("HTTP " + res.status + ": " + errText.slice(0, 200));
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let firstDelta = true;
+      let sseBuf = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        sseBuf += decoder.decode(value, { stream: true });
+
+        // SSE blocks separated by blank lines.
+        const blocks = sseBuf.split("\n\n");
+        sseBuf = blocks.pop() || "";
+
+        for (const block of blocks) {
+          let dataLine = "";
+          for (const line of block.split("\n")) {
+            if (line.startsWith("data:")) dataLine += line.slice(5).trim();
+          }
+          if (!dataLine) continue;
+          let payload;
+          try { payload = JSON.parse(dataLine); } catch { continue; }
+
+          if (payload.type === "content_block_delta" && payload.delta?.type === "text_delta") {
+            const text = payload.delta.text || "";
+            if (!text) continue;
+            if (firstDelta) { setMode("speaking"); firstDelta = false; }
+            assistantTurn.text += text;
+            renderTranscript();
+            updateStatusForMode();
+            enqueueSpeakChunk(text);
+          } else if (payload.type === "message_stop") {
+            // handled at end of stream
+          } else if (payload.type === "error") {
+            throw new Error(payload.error?.message || "stream error");
+          }
+        }
+      }
+
+      finishSpeak();
+    } catch (err) {
+      console.error(err);
+      assistantTurn.text = "ごめん、繋がらなかった。";
+      renderTranscript();
+      cancelTTS();
+      setMode("idle");
+      updateStatusForMode();
+    }
+  }
+
+  // -------- Orb tap --------
+  orb.addEventListener("click", () => {
+    if (orb.disabled) return;
+    if (!getKey()) { showSetup(false); return; }
+    if (mode === "listening") { stopListening(); return; }
+    if (mode === "thinking") return;
+    if (mode === "speaking") cancelTTS();
+    startListening();
+  });
+
+  // -------- Initial render --------
+  setMode("idle");
+})();
+</script>
+
+</body>
+</html>
